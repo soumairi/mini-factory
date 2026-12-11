@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Board</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f5f7; color: #1d2433; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .sub { margin: 0 0 20px; color: #5b6478; }
+  .box { background: #fff; border: 1px solid #e3e6ec; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  #task-form { display: flex; gap: 8px; }
+  #task-input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #c3c9d5; border-radius: 10px; font-size: 16px; }
+  #task-input:focus { outline: 3px solid #b9cdf8; border-color: #2f5fd0; }
+  button { cursor: pointer; padding: 10px 14px; border: 1px solid #c3c9d5; border-radius: 10px; background: #fff; font-size: 15px; color: #1d2433; }
+  .primary { background: #2f5fd0; border-color: #2f5fd0; color: #fff; font-weight: 600; }
+  #task-error { color: #b3261e; font-size: 14px; margin: 8px 0 0; min-height: 1em; }
+  #stats { display: flex; gap: 10px; }
+  .stat { flex: 1; text-align: center; background: #f4f5f7; border-radius: 10px; padding: 10px 4px; font-size: 13px; color: #5b6478; }
+  .stat b { display: block; font-size: 24px; color: #1d2433; }
+  #filters { display: flex; gap: 8px; }
+  #filters button[aria-pressed="true"] { background: #1d2433; border-color: #1d2433; color: #fff; }
+  #task-list { list-style: none; margin: 0; padding: 0; }
+  #task-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 6px; border-bottom: 1px solid #eceef2; cursor: pointer; }
+  #task-list li:last-child { border-bottom: 0; }
+  .pill { flex: none; font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #fff4d6; }
+  li.done .title { text-decoration: line-through; color: #7a8194; }
+  li.done .pill { background: #dcf3e4; }
+  .empty { color: #7a8194; text-align: center; padding: 12px; }
+  .right { display: flex; align-items: center; gap: 8px; flex: none; }
+  .delete-btn { padding: 4px 10px; font-size: 13px; color: #b3261e; border-color: #f1c4c0; }
+  .delete-btn:hover { background: #fdecea; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Task Board</h1>
+  <p class="sub">Cliquez sur une tâche pour changer son statut.</p>
+  <div class="box">
+    <form id="task-form" novalidate>
+      <label for="task-input" hidden>Titre de la tâche</label>
+      <input id="task-input" placeholder="Nouvelle tâche…" autocomplete="off" aria-describedby="task-error">
+      <button class="primary" type="submit">Ajouter</button>
+    </form>
+    <p id="task-error" role="alert"></p>
+  </div>
+  <div class="box" id="stats" aria-live="polite"></div>
+  <div class="box">
+    <div id="filters" role="group" aria-label="Filtrer les tâches">
+      <button type="button" data-filter="all" aria-pressed="true">Toutes</button>
+      <button type="button" data-filter="todo" aria-pressed="false">À faire</button>
+      <button type="button" data-filter="done" aria-pressed="false">Terminées</button>
+    </div>
+  </div>
+  <div class="box"><ul id="task-list"></ul></div>
+</div>
+<script>
+  const KEY = "taskboard.tasks";
+  const $ = (id) => document.getElementById(id);
+  let tasks = [];
+  let filter = "all";
+  try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { tasks = []; }
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {} }
+
+  function render() {
+    const done = tasks.filter((t) => t.done).length;
+    $("stats").innerHTML =
+      `<div class="stat"><b>${tasks.length}</b>Total</div>` +
+      `<div class="stat"><b>${tasks.length - done}</b>À faire</div>` +
+      `<div class="stat"><b>${done}</b>Terminées</div>`;
+    const visible = tasks.filter((t) => filter === "all" || (filter === "done" ? t.done : !t.done));
+    const list = $("task-list");
+    list.innerHTML = "";
+    if (!visible.length) { list.innerHTML = '<li class="empty">Aucune tâche ici.</li>'; return; }
+    for (const t of visible) {
+      const li = document.createElement("li");
+      li.className = t.done ? "done" : "";
+      li.tabIndex = 0;
+      const title = document.createElement("span");
+      title.className = "title";
+      title.textContent = t.title;
+      const pill = document.createElement("span");
+      pill.className = "pill";
+      pill.textContent = t.done ? "Terminée" : "À faire";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "delete-btn";
+      del.id = "delete-" + t.id;
+      del.textContent = "Supprimer";
+      del.setAttribute("aria-label", "Supprimer la tâche " + t.title);
+      del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        tasks = tasks.filter((x) => x.id !== t.id);
+        save(); render();
+      });
+      del.addEventListener("keydown", (e) => e.stopPropagation());
+      const right = document.createElement("span");
+      right.className = "right";
+      right.append(pill, del);
+      li.append(title, right);
+      const toggle = () => { t.done = !t.done; save(); render(); };
+      li.addEventListener("click", toggle);
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+      list.append(li);
+    }
+  }
+
+  $("task-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = $("task-input").value.trim();
+    if (!title) { $("task-error").textContent = "Le titre de la tâche est obligatoire."; $("task-input").focus(); return; }
+    $("task-error").textContent = "";
+    tasks.push({ id: Date.now(), title, done: false });
+    $("task-input").value = "";
+    save(); render();
+  });
+
+  $("filters").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    filter = b.dataset.filter;
+    for (const x of $("filters").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

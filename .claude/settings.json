@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 validate.py)",
+      "Bash(git diff:*)",
+      "Bash(git status)",
+      "Bash(bash backup/restore.sh:*)",
+      "Bash(bash check.sh)"
+    ],
+    "deny": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}
