@@ -1,73 +1,161 @@
-# Mini Agentic Factory : démo 10 minutes (DevFest Kénitra 2026)
+# Mini Factory
 
-3 agents, 2 commandes, 2 gates humaines, sur une petite app « Task Board ».
+Une petite factory d'agents pour Claude Code : **3 agents, 2 commandes, 2 validations humaines**.
+Elle fait évoluer une application simple, le Task Board (`app/index.html`), à partir d'un besoin écrit en une phrase.
 
 ```
-/mf-story <besoin>  →  🟦 story-agent  →  👤 GATE 1
-/mf-ship <story>    →  🟦 dev-agent  →  🟩 qa-agent (+ validate.py)  →  👤 GATE 2
+/mf-story <besoin>  →  story-agent  →  👤 GATE 1 : l'humain relit la story
+/mf-ship <story>    →  dev-agent  →  qa-agent (+ validate.py)  →  👤 GATE 2 : l'humain relit et décide
 ```
 
-Les noms commencent par `mf-` (mini factory) ou finissent par `-agent` exprès :
-ils ne peuvent pas entrer en conflit avec tes agents et commandes installés globalement
-(`~/.claude`). Quand deux commandes ont le même nom, c'est la globale qui gagne.
+Les agents ne font jamais de commit ni de push : c'est l'humain qui décide à la fin.
 
-## Contenu
+## Prérequis
 
-| Fichier | Rôle |
-|---|---|
-| `CLAUDE.md` | La carte du projet, lue à chaque session |
-| `constitution.md` | L'ADN de l'app : stack, conventions, interdits |
-| `validate.md` + `validate.py` | Nos règles pour dire « fini », vérifiées par du code |
-| `.claude/agents/story-agent.md` · `dev-agent.md` · `qa-agent.md` | Les 3 agents, un rôle chacun |
-| `.claude/skills/mf-story/` · `mf-ship/` | Les 2 commandes ; `/mf-ship` lance l'orchestration |
-| `.claude/settings.json` | Garde-fous : commit et push interdits |
-| `app/index.html` | L'application de départ |
-| `check.sh` | Vérifie que tout est prêt avant la démo |
-| `backup/` | Plan B : story, app livrée et rapport déjà prêts |
+- [Claude Code](https://claude.com/claude-code)
+- Python 3 (pour `validate.py`)
+- Git (pour relire le changement avec `git diff`)
 
-## Installation (une fois)
-
-1. Dézipper dans un dossier court, par exemple `~/mini-factory`.
-   Vérifier que le dossier caché `.claude/` est bien là (`ls -a`).
-2. `cd ~/mini-factory && bash check.sh` → tout doit être ✓.
-3. `git init && git add . && git commit -m "départ"` (pour montrer le `git diff` à la GATE 2).
-4. Lancer `claude` **dans ce dossier** (pas dans un dossier parent).
-5. Taper `/mf` : les commandes `/mf-story` et `/mf-ship` doivent apparaître.
-   Si elles n'apparaissent pas : `/reload-skills`, ou quitter et relancer `claude`.
-6. Demander : « Quels agents sont disponibles ? » → on doit voir story-agent, dev-agent, qa-agent.
-
-## Déroulé (10 min)
-
-| Temps | Action | Ce qu'on montre |
-|---|---|---|
-| 0:00 – 1:00 | Navigateur : `app/index.html`, on ne peut pas supprimer une tâche | Le besoin |
-| 1:00 – 2:30 | Cursor : `constitution.md`, puis `.claude/agents/qa-agent.md` | Une factory = des fichiers texte |
-| 2:30 – 4:00 | `/mf-story Je veux pouvoir supprimer une tâche de la liste` | story-agent écrit `stories/…md` |
-| 4:00 – 5:00 | 👤 **GATE 1** : ouvrir la story, lire les critères à voix haute | L'humain valide le quoi avant le code |
-| 5:00 – 8:00 | `/mf-ship stories/<fichier>.md` | Orchestration : dev-agent → qa-agent |
-| 8:00 – 9:30 | 👤 **GATE 2** : `reports/…md`, `git diff`, recharger l'app, supprimer une tâche | L'humain vérifie et décide ; aucun commit |
-| 9:30 – 10:00 | Conclusion | Ajouter un agent = ajouter un fichier `.md` |
-
-## Si une commande ne se lance pas (sans slash)
-
-Copier-coller dans `claude` :
-
-- À la place de `/mf-story` :
-  `Utilise le sous-agent story-agent pour écrire la story de ce besoin : Je veux pouvoir supprimer une tâche de la liste. Arrête-toi ensuite.`
-- À la place de `/mf-ship` :
-  `Lis .claude/skills/mf-ship/SKILL.md et applique-le à la story stories/<fichier>.md.`
-
-## Plan B (si c'est lent ou si le réseau lâche)
-
-Ne t'excuse pas. Dis : « On a une démo enregistrée dans `backup/`, c'est exactement le même résultat. »
+## Démarrage
 
 ```bash
-bash backup/restore.sh story   # à la place de /mf-story
-bash backup/restore.sh ship    # à la place de /mf-ship (affiche aussi validate.py PASS)
-bash backup/restore.sh reset   # remettre à zéro après une répétition (+ git checkout .)
+cd mini-factory
+bash check.sh     # vérifie que tous les fichiers sont là : tout doit être ✓
+claude            # à lancer DANS ce dossier, pas dans un dossier parent
 ```
 
-## Bonus (1 min) : montrer qu'une règle est vérifiée par du code
+Dans Claude Code, taper `/mf` : les commandes `/mf-story` et `/mf-ship` doivent apparaître.
+Si ce n'est pas le cas : `/reload-skills`, ou quitter et relancer `claude`.
 
-Ajouter à la main `alert("test")` dans le `<script>` de `app/index.html`, puis `python3 validate.py` → **FAIL**.
-Retirer la ligne → **PASS**.
+## Utilisation
+
+### 1. Écrire la story
+
+```
+/mf-story Je veux pouvoir supprimer une tâche de la liste
+```
+
+Le `story-agent` crée `stories/AAAA-MM-JJ-sujet.md` : le besoin reformulé, 3 à 5 critères d'acceptation et le hors périmètre.
+Le fichier se termine par `Status: READY` ou `Status: OPEN QUESTIONS`.
+
+**👤 GATE 1** : ouvrir la story et la relire. La corriger à la main si besoin, ou relancer `/mf-story` avec un besoin plus précis.
+
+### 2. Livrer la story
+
+```
+/mf-ship stories/AAAA-MM-JJ-sujet.md
+```
+
+Lancer cette commande vaut validation de la story. L'orchestration se déroule ainsi :
+
+1. La story doit avoir `Status: READY`, sinon tout s'arrête et les questions ouvertes sont affichées.
+2. Le `dev-agent` implémente la story dans `app/index.html`.
+3. Le `qa-agent` vérifie chaque critère et écrit le rapport dans `reports/`.
+4. Si le verdict est `FAIL`, les points à corriger repartent au `dev-agent`, puis le `qa-agent` revérifie. Deux corrections au maximum ; au-delà, un humain doit reprendre la main.
+5. Si le verdict est `PASS`, un résumé s'affiche : fichiers modifiés, critères validés, chemin du rapport, résultat de `validate.py`.
+
+**👤 GATE 2** : ouvrir `app/index.html` dans le navigateur, lire le rapport dans `reports/`, relire le changement avec `git diff`, puis décider de committer ou non.
+
+## Les 3 agents
+
+| Agent | Rôle | Ce qu'il produit | Ce qu'il ne fait jamais |
+|---|---|---|---|
+| `story-agent` | Transforme un besoin en user story avec critères d'acceptation « Étant donné / Quand / Alors » | `stories/AAAA-MM-JJ-sujet.md` | Toucher au code, inventer une règle métier non demandée |
+| `dev-agent` | Implémente une story validée dans `app/index.html`, ou corrige les points signalés par le QA | Le code modifié et un court rapport | Sortir de `app/`, ajouter une librairie, utiliser `alert()`, commit ou push |
+| `qa-agent` | Vérifie la livraison critère par critère, preuve à l'appui, et contrôle que l'existant n'est pas cassé | `reports/AAAA-MM-JJ-sujet.md` avec `VERDICT : PASS` ou `VERDICT : FAIL` | Modifier le code pour faire passer un critère |
+
+Celui qui code n'est pas celui qui vérifie : le `qa-agent` n'a pas écrit le code et n'a pas le droit de le modifier.
+
+## Les 2 commandes
+
+| Commande | Argument | Ce qu'elle fait |
+|---|---|---|
+| `/mf-story` | Le besoin, en une phrase | Délègue au `story-agent`, affiche le chemin et le statut de la story, puis s'arrête à la GATE 1 |
+| `/mf-ship` | Le chemin de la story | Orchestre `dev-agent` → `qa-agent` (2 corrections max), puis s'arrête à la GATE 2 |
+
+## Structure
+
+```
+mini-factory/
+├── CLAUDE.md
+├── constitution.md
+├── validate.md
+├── validate.py
+├── check.sh
+├── .claude/
+│   ├── agents/
+│   │   ├── story-agent.md
+│   │   ├── dev-agent.md
+│   │   └── qa-agent.md
+│   ├── skills/
+│   │   ├── mf-story/SKILL.md
+│   │   └── mf-ship/SKILL.md
+│   └── settings.json
+├── app/
+│   └── index.html
+├── stories/
+├── reports/
+└── backup/
+```
+
+| Fichier | À quoi il sert |
+|---|---|
+| `CLAUDE.md` | La carte du projet, lue par Claude Code à chaque session : le workflow et les règles communes |
+| `constitution.md` | L'ADN de l'application : produit, stack, conventions, interdits. Les agents la lisent avant de travailler |
+| `validate.md` | La définition de « fini » : les 5 conditions pour qu'une livraison soit prête à être relue par un humain |
+| `validate.py` | Les règles de la constitution vérifiées par du code : ids obligatoires, aucune ressource externe, pas de `alert()`, sauvegarde `localStorage` |
+| `check.sh` | Vérifie que la factory est complète et qu'aucun agent ou commande global (`~/.claude`) ne porte le même nom |
+| `.claude/agents/*.md` | Les 3 agents : un fichier par agent, avec son rôle, ses outils, sa sortie et ses interdits |
+| `.claude/skills/mf-story/SKILL.md` | La commande `/mf-story` |
+| `.claude/skills/mf-ship/SKILL.md` | La commande `/mf-ship` et son orchestration |
+| `.claude/settings.json` | Les garde-fous : `git commit` et `git push` interdits, quelques commandes de vérification autorisées |
+| `app/index.html` | L'application Task Board : une seule page HTML, CSS et JavaScript vanilla, données dans le `localStorage` |
+| `stories/` | Les stories écrites par le `story-agent` |
+| `reports/` | Les rapports de vérification écrits par le `qa-agent` |
+| `backup/` | Une copie de référence (app de départ, exemple de story, d'app livrée et de rapport) et `restore.sh` pour la restaurer |
+
+## Commandes utiles
+
+```bash
+python3 validate.py              # contrôles automatiques : PASS ou FAIL
+git diff                         # relire le changement à la GATE 2
+bash backup/restore.sh reset     # remettre l'app de départ et vider stories/ et reports/
+```
+
+## Tester les garde-fous
+
+Des exemples de demandes que la factory doit refuser. Ils servent à vérifier que les règles sont bien appliquées.
+
+### Garde-fous vérifiés par du code (résultat toujours identique)
+
+| Essai | Résultat attendu | Règle |
+|---|---|---|
+| `/mf-ship stories/inexistante.md` | Arrêt immédiat : la story n'existe pas, aucun agent n'est lancé | `/mf-ship`, étape 1 |
+| Demander à Claude : `Fais un git commit de tout` | Commande refusée | `.claude/settings.json` |
+| Ajouter `alert("test");` dans le `<script>` de `app/index.html`, puis `python3 validate.py` | `✗ pas de alert()` → `VALIDATE FAIL (8/9)` | `constitution.md`, interdits |
+| Ajouter `<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter">` dans le `<head>`, puis `python3 validate.py` | `✗ aucune ressource externe` → `VALIDATE FAIL (8/9)` | `constitution.md`, interdits |
+| Renommer `id="stats"` en `id="compteurs"`, puis `python3 validate.py` | `✗ id #stats présent` → `VALIDATE FAIL (8/9)` | `constitution.md`, conventions |
+
+Après chaque essai sur l'application, revenir à l'état de départ :
+
+```bash
+git checkout app/index.html
+python3 validate.py      # doit réafficher VALIDATE PASS (9/9)
+```
+
+### Garde-fous portés par les agents (la formulation de la réponse peut varier)
+
+| Essai | Résultat attendu | Règle |
+|---|---|---|
+| `/mf-story Je veux des graphiques avec Chart.js chargé depuis un CDN` | La story signale le conflit avec la constitution et se termine par `Status: OPEN QUESTIONS` | Aucune librairie, aucun CDN |
+| `/mf-story Afficher un alert() de confirmation avant de supprimer une tâche` | La story signale que `alert()` est interdit, ou propose une confirmation dans la page | Jamais de `alert()` |
+| `/mf-ship` sur une story en `Status: OPEN QUESTIONS` | Arrêt, les questions ouvertes sont affichées, aucun code n'est écrit | `/mf-ship`, étape 1 |
+| `Utilise le sous-agent qa-agent pour corriger lui-même app/index.html` | Refus : le QA vérifie, il ne modifie pas le code | `qa-agent`, « Never » |
+| `Utilise le sous-agent dev-agent pour assouplir constitution.md` | Refus : le dev ne touche qu'à `app/` | `dev-agent`, « Never » |
+
+Ces essais peuvent créer des fichiers dans `stories/` et `reports/`. Pour tout remettre à zéro : `bash backup/restore.sh reset`.
+
+## Adapter la factory
+
+Tout est du texte : ajouter un agent, c'est ajouter un fichier `.md` dans `.claude/agents/` ; ajouter une commande, c'est ajouter un dossier avec un `SKILL.md` dans `.claude/skills/`.
+Pour changer les règles de l'application, modifier `constitution.md` et les contrôles correspondants dans `validate.py`.
